@@ -28,24 +28,24 @@ double units_to_scale(const std::string& units, urdf::JointType type, const std:
 } // namespace
 
 Scene::Scene(const SceneConfig& config, pace::Context& ctx) {
-    for (const RobotConfig& rc : config.robots) {
-        SceneRobot robot;
-        robot.model = std::make_unique<RobotModel>(rc.urdf);
-        robot.model->set_root_transform(
-            MatrixMultiply(urdf::pose_to_matrix(rc.placement), WORLD_TF));
+    for (const SystemConfig& sc : config.systems) {
+        SceneSystem system;
+        system.model = std::make_unique<RobotModel>(sc.urdf);
+        system.model->set_root_transform(
+            MatrixMultiply(urdf::pose_to_matrix(sc.placement), WORLD_TF));
 
-        for (const JointBinding& b : rc.joints) {
-            const int joint = robot.model->joint_index(b.joint);
+        for (const JointBinding& b : sc.joints) {
+            const int joint = system.model->joint_index(b.joint);
             double scale = b.scale;
             if (!b.units.empty()) {
-                scale = units_to_scale(b.units, robot.model->description().joints[joint].type, b.joint);
+                scale = units_to_scale(b.units, system.model->description().joints[joint].type, b.joint);
             }
             auto input = std::make_unique<JointInput>(JointInput{joint, scale, b.offset});
             ctx.connect(b.pv).bind(input->raw);
-            robot.inputs.push_back(std::move(input));
+            system.inputs.push_back(std::move(input));
         }
-        robot.model->update();
-        robots_.push_back(std::move(robot));
+        system.model->update();
+        systems_.push_back(std::move(system));
     }
 
     for (const MarkerConfig& mc : config.markers) {
@@ -54,11 +54,11 @@ Scene::Scene(const SceneConfig& config, pace::Context& ctx) {
 }
 
 void Scene::update() {
-    for (SceneRobot& robot : robots_) {
-        for (const auto& in : robot.inputs) {
-            robot.model->set_joint_position(in->joint, static_cast<float>(in->raw * in->scale + in->offset));
+    for (SceneSystem& system : systems_) {
+        for (const auto& in : system.inputs) {
+            system.model->set_joint_position(in->joint, static_cast<float>(in->raw * in->scale + in->offset));
         }
-        robot.model->update();
+        system.model->update();
     }
     for (auto& m : markers_) {
         m->update();
@@ -66,8 +66,8 @@ void Scene::update() {
 }
 
 void Scene::draw() {
-    for (SceneRobot& robot : robots_) {
-        robot.model->draw();
+    for (SceneSystem& system : systems_) {
+        system.model->draw();
     }
     for (const auto& m : markers_) {
         m->draw();
@@ -75,7 +75,7 @@ void Scene::draw() {
 }
 
 void Scene::draw_axes() {
-    for (SceneRobot& robot : robots_) {
-        robot.model->draw_axes();
+    for (SceneSystem& system : systems_) {
+        system.model->draw_axes();
     }
 }

@@ -1,9 +1,9 @@
-[[robot]]
+[system.ur5e]
 urdf = "resources/ur5e/ur5e.urdf"
 xyz = [0.0, 0.0, 0.0]
 rpy = [0.0, 0.0, 3.14159265]
 
-[robot.joints]
+[system.ur5e.joints]
 shoulder_pan_joint  = { pv = "ur:Receive:Joint1", units = "deg" }
 shoulder_lift_joint = { pv = "ur:Receive:Joint2", units = "deg" }
 elbow_joint         = { pv = "ur:Receive:Joint3", units = "deg" }

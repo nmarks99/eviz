@@ -12,7 +12,8 @@ struct JointBinding {
     double offset = 0.0;
 };
 
-struct RobotConfig {
+struct SystemConfig {
+    std::string name;
     std::filesystem::path urdf;
     urdf::Pose placement;
     std::vector<JointBinding> joints;
@@ -23,7 +24,7 @@ struct MarkerConfig {
 };
 
 struct SceneConfig {
-    std::vector<RobotConfig> robots;
+    std::vector<SystemConfig> systems;
     std::vector<MarkerConfig> markers;
 };
 

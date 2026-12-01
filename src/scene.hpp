@@ -25,11 +25,11 @@ class Scene {
         double raw = 0.0;
     };
 
-    struct SceneRobot {
+    struct SceneSystem {
         std::unique_ptr<RobotModel> model;
         std::vector<std::unique_ptr<JointInput>> inputs;
     };
 
-    std::vector<SceneRobot> robots_;
+    std::vector<SceneSystem> systems_;
     std::vector<std::unique_ptr<MarkerDisplay>> markers_;
 };

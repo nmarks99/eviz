@@ -91,19 +91,20 @@ JointBinding parse_joint_binding(const std::string& joint, const toml::node& nod
     return b;
 }
 
-RobotConfig parse_robot(const toml::table& tbl, const std::filesystem::path& base_dir,
-                        const std::string& context) {
+SystemConfig parse_system(const std::string& name, const toml::table& tbl,
+                          const std::filesystem::path& base_dir, const std::string& context) {
     check_keys(tbl, {"urdf", "xyz", "rpy", "joints"}, context);
 
-    RobotConfig robot;
+    SystemConfig system;
+    system.name = name;
     auto urdf = tbl["urdf"].value<std::string>();
     if (!urdf || urdf->empty()) {
         fail(context, "missing 'urdf'");
     }
     std::filesystem::path urdf_path(*urdf);
-    robot.urdf = urdf_path.is_absolute() ? urdf_path : base_dir / urdf_path;
-    robot.placement.xyz = parse_vec3(tbl, "xyz", context);
-    robot.placement.rpy = parse_vec3(tbl, "rpy", context);
+    system.urdf = urdf_path.is_absolute() ? urdf_path : base_dir / urdf_path;
+    system.placement.xyz = parse_vec3(tbl, "xyz", context);
+    system.placement.rpy = parse_vec3(tbl, "rpy", context);
 
     if (const toml::node* joints_node = tbl.get("joints")) {
         const toml::table* joints = joints_node->as_table();
@@ -112,10 +113,10 @@ RobotConfig parse_robot(const toml::table& tbl, const std::filesystem::path& bas
         }
         for (auto&& [key, node] : *joints) {
             const std::string name(key.str());
-            robot.joints.push_back(parse_joint_binding(name, node, context + ".joints." + name));
+            system.joints.push_back(parse_joint_binding(name, node, context + ".joints." + name));
         }
     }
-    return robot;
+    return system;
 }
 
 MarkerConfig parse_markers(const toml::table& tbl, const std::string& context) {
@@ -151,14 +152,23 @@ SceneConfig load_scene_config(const std::filesystem::path& path) {
         throw std::runtime_error(ss.str());
     }
 
-    check_keys(root, {"robot", "markers"}, path.string());
+    check_keys(root, {"system", "markers"}, path.string());
 
     SceneConfig scene;
     const std::filesystem::path base_dir = path.parent_path();
-    if (const toml::array* robots = get_table_array(root, "robot", path.string())) {
-        for (size_t i = 0; i < robots->size(); i++) {
-            const std::string context = path.string() + ": robot[" + std::to_string(i) + "]";
-            scene.robots.push_back(parse_robot(*(*robots)[i].as_table(), base_dir, context));
+    if (const toml::node* systems_node = root.get("system")) {
+        const toml::table* systems = systems_node->as_table();
+        if (systems == nullptr) {
+            fail(path.string(), "'system' must be a table of named systems ([system.<name>])");
+        }
+        for (auto&& [key, node] : *systems) {
+            const std::string name(key.str());
+            const std::string context = path.string() + ": system." + name;
+            const toml::table* tbl = node.as_table();
+            if (tbl == nullptr) {
+                fail(context, "system must be a table");
+            }
+            scene.systems.push_back(parse_system(name, *tbl, base_dir, context));
         }
     }
     if (const toml::array* markers = get_table_array(root, "markers", path.string())) {
