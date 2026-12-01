@@ -122,7 +122,7 @@ void RobotModel::update() {
 
 void RobotModel::draw() {
     for (VisualInstance& vis : visuals_) {
-        vis.model->draw();
+        vis.model->draw(Fade(WHITE, opacity_));
     }
 }
 

@@ -16,6 +16,8 @@ struct SystemConfig {
     std::string name;
     std::filesystem::path urdf;
     urdf::Pose placement;
+    double opacity = 1.0;
+    std::string visible_pv;
     std::vector<JointBinding> joints;
 };
 

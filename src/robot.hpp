@@ -20,6 +20,7 @@ class RobotModel {
     void draw_axes();
 
     void set_root_transform(Matrix tf) { root_tf_ = tf; }
+    void set_opacity(float alpha) { opacity_ = alpha; }
     const urdf::Robot& description() const { return robot_; }
 
   private:
@@ -39,4 +40,5 @@ class RobotModel {
     std::vector<Matrix> link_tf_;
     std::vector<VisualInstance> visuals_;
     Matrix root_tf_;
+    float opacity_ = 1.0f;
 };

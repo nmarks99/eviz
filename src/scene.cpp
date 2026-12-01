@@ -27,12 +27,27 @@ double units_to_scale(const std::string& units, urdf::JointType type, const std:
 
 } // namespace
 
+bool Scene::SceneSystem::is_visible() const {
+    if (visible_channel == nullptr) {
+        return true;
+    }
+    return visible_channel->connected() && *visible != 0.0;
+}
+
 Scene::Scene(const SceneConfig& config, pace::Context& ctx) {
     for (const SystemConfig& sc : config.systems) {
         SceneSystem system;
         system.model = std::make_unique<RobotModel>(sc.urdf);
         system.model->set_root_transform(
             MatrixMultiply(urdf::pose_to_matrix(sc.placement), WORLD_TF));
+        system.model->set_opacity(static_cast<float>(sc.opacity));
+        if (sc.visible_pv.empty()) {
+            *system.visible = 1.0;
+        } else {
+            pace::ChannelBase& channel = ctx.connect(sc.visible_pv);
+            channel.bind(*system.visible);
+            system.visible_channel = &channel;
+        }
 
         for (const JointBinding& b : sc.joints) {
             const int joint = system.model->joint_index(b.joint);
@@ -67,7 +82,9 @@ void Scene::update() {
 
 void Scene::draw() {
     for (SceneSystem& system : systems_) {
-        system.model->draw();
+        if (system.is_visible()) {
+            system.model->draw();
+        }
     }
     for (const auto& m : markers_) {
         m->draw();
@@ -76,6 +93,8 @@ void Scene::draw() {
 
 void Scene::draw_axes() {
     for (SceneSystem& system : systems_) {
-        system.model->draw_axes();
+        if (system.is_visible()) {
+            system.model->draw_axes();
+        }
     }
 }

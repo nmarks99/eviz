@@ -6,6 +6,7 @@
 #include <vector>
 
 namespace pace {
+class ChannelBase;
 class Context;
 }
 
@@ -28,6 +29,10 @@ class Scene {
     struct SceneSystem {
         std::unique_ptr<RobotModel> model;
         std::vector<std::unique_ptr<JointInput>> inputs;
+        std::unique_ptr<double> visible = std::make_unique<double>(0.0);
+        const pace::ChannelBase* visible_channel = nullptr;
+
+        bool is_visible() const;
     };
 
     std::vector<SceneSystem> systems_;

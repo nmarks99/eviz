@@ -11,5 +11,20 @@ wrist_1_joint       = { pv = "ur:Receive:Joint4", units = "deg" }
 wrist_2_joint       = { pv = "ur:Receive:Joint5", units = "deg" }
 wrist_3_joint       = { pv = "ur:Receive:Joint6", units = "deg" }
 
+[system.ur5e_preview]
+urdf = "resources/ur5e/ur5e.urdf"
+xyz = [0.0, 0.0, 0.0]
+rpy = [0.0, 0.0, 3.14159265]
+opacity = 0.5
+visible = "ur:ShowPathPreviewModel"
+
+[system.ur5e_preview.joints]
+shoulder_pan_joint  = { pv = "ur:PreviewJoint1", units = "deg" }
+shoulder_lift_joint = { pv = "ur:PreviewJoint2", units = "deg" }
+elbow_joint         = { pv = "ur:PreviewJoint3", units = "deg" }
+wrist_1_joint       = { pv = "ur:PreviewJoint4", units = "deg" }
+wrist_2_joint       = { pv = "ur:PreviewJoint5", units = "deg" }
+wrist_3_joint       = { pv = "ur:PreviewJoint6", units = "deg" }
+
 [[markers]]
 pv = "ur:mple:Markers"

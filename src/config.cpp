@@ -93,7 +93,7 @@ JointBinding parse_joint_binding(const std::string& joint, const toml::node& nod
 
 SystemConfig parse_system(const std::string& name, const toml::table& tbl,
                           const std::filesystem::path& base_dir, const std::string& context) {
-    check_keys(tbl, {"urdf", "xyz", "rpy", "joints"}, context);
+    check_keys(tbl, {"urdf", "xyz", "rpy", "opacity", "visible", "joints"}, context);
 
     SystemConfig system;
     system.name = name;
@@ -105,6 +105,20 @@ SystemConfig parse_system(const std::string& name, const toml::table& tbl,
     system.urdf = urdf_path.is_absolute() ? urdf_path : base_dir / urdf_path;
     system.placement.xyz = parse_vec3(tbl, "xyz", context);
     system.placement.rpy = parse_vec3(tbl, "rpy", context);
+    if (tbl.contains("opacity")) {
+        auto opacity = tbl["opacity"].value<double>();
+        if (!opacity || *opacity < 0.0 || *opacity > 1.0) {
+            fail(context, "'opacity' must be a number between 0 and 1");
+        }
+        system.opacity = *opacity;
+    }
+    if (tbl.contains("visible")) {
+        auto visible = tbl["visible"].value<std::string>();
+        if (!visible || visible->empty()) {
+            fail(context, "'visible' must be a PV name string");
+        }
+        system.visible_pv = *visible;
+    }
 
     if (const toml::node* joints_node = tbl.get("joints")) {
         const toml::table* joints = joints_node->as_table();
