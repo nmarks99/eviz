@@ -16,7 +16,7 @@ urdf = "resources/ur5e/ur5e.urdf"
 xyz = [0.0, 0.0, 0.0]
 rpy = [0.0, 0.0, 3.14159265]
 opacity = 0.5
-visible = "ur:ShowPathPreviewModel"
+visible_pv = "ur:ShowPathPreviewModel"
 
 [system.ur5e_preview.joints]
 shoulder_pan_joint  = { pv = "ur:PreviewJoint1", units = "deg" }

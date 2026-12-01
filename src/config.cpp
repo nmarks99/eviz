@@ -93,7 +93,7 @@ JointBinding parse_joint_binding(const std::string& joint, const toml::node& nod
 
 SystemConfig parse_system(const std::string& name, const toml::table& tbl,
                           const std::filesystem::path& base_dir, const std::string& context) {
-    check_keys(tbl, {"urdf", "xyz", "rpy", "opacity", "visible", "joints"}, context);
+    check_keys(tbl, {"urdf", "xyz", "rpy", "opacity", "visible_pv", "joints"}, context);
 
     SystemConfig system;
     system.name = name;
@@ -112,10 +112,10 @@ SystemConfig parse_system(const std::string& name, const toml::table& tbl,
         }
         system.opacity = *opacity;
     }
-    if (tbl.contains("visible")) {
-        auto visible = tbl["visible"].value<std::string>();
+    if (tbl.contains("visible_pv")) {
+        auto visible = tbl["visible_pv"].value<std::string>();
         if (!visible || visible->empty()) {
-            fail(context, "'visible' must be a PV name string");
+            fail(context, "'visible_pv' must be a PV name string");
         }
         system.visible_pv = *visible;
     }
