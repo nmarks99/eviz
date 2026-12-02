@@ -6,6 +6,43 @@
 
 constexpr float AXES_THICKNESS = 0.0075f;
 
+constexpr const char* VERTEX_SHADER = R"(
+#version 330
+in vec3 vertexPosition;
+in vec2 vertexTexCoord;
+in vec3 vertexNormal;
+in vec4 vertexColor;
+uniform mat4 mvp;
+uniform mat4 matNormal;
+out vec2 fragTexCoord;
+out vec4 fragColor;
+out vec3 fragNormal;
+void main() {
+    fragTexCoord = vertexTexCoord;
+    fragColor = vertexColor;
+    fragNormal = normalize(vec3(matNormal * vec4(vertexNormal, 0.0)));
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
+}
+)";
+
+constexpr const char* FRAGMENT_SHADER = R"(
+#version 330
+in vec2 fragTexCoord;
+in vec4 fragColor;
+in vec3 fragNormal;
+uniform sampler2D texture0;
+uniform vec4 colDiffuse;
+out vec4 finalColor;
+void main() {
+    vec4 base = texture(texture0, fragTexCoord) * colDiffuse * fragColor;
+    vec3 n = normalize(fragNormal);
+    float key = max(dot(n, normalize(vec3(0.5, 1.0, 0.4))), 0.0);
+    float fill = max(dot(n, normalize(vec3(-0.5, 0.2, -0.6))), 0.0);
+    float lighting = 0.35 + 0.55 * key + 0.20 * fill;
+    finalColor = vec4(base.rgb * min(lighting, 1.0), base.a);
+}
+)";
+
 RobotModel::RobotModel(const std::filesystem::path& urdf_path)
     : robot_(urdf::parse(urdf_path)), root_tf_(MatrixIdentity()) {
     std::unordered_map<std::string, int> link_index;
@@ -60,12 +97,19 @@ RobotModel::RobotModel(const std::filesystem::path& urdf_path)
         }
     }
 
+    shader_ = LoadShaderFromMemory(VERTEX_SHADER, FRAGMENT_SHADER);
+
     for (int i = 0; i < static_cast<int>(robot_.links.size()); i++) {
         for (const urdf::Visual& vis : robot_.links[i].visuals) {
             auto model = std::make_unique<RLModel>(vis.mesh, robot_.links[i].name);
             model->load();
             if (!IsModelValid(model->model)) {
                 throw std::runtime_error("Failed to load mesh: " + vis.mesh.string());
+            }
+            if (IsShaderValid(shader_)) {
+                for (int m = 0; m < model->model.materialCount; m++) {
+                    model->model.materials[m].shader = shader_;
+                }
             }
             Matrix local = MatrixMultiply(MatrixScale(vis.scale.x, vis.scale.y, vis.scale.z),
                                           urdf::pose_to_matrix(vis.origin));
@@ -76,6 +120,12 @@ RobotModel::RobotModel(const std::filesystem::path& urdf_path)
     q_.assign(njoints, 0.0f);
     link_tf_.assign(robot_.links.size(), MatrixIdentity());
     update();
+}
+
+RobotModel::~RobotModel() {
+    if (IsShaderValid(shader_)) {
+        UnloadShader(shader_);
+    }
 }
 
 int RobotModel::joint_index(const std::string& name) const {

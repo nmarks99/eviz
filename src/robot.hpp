@@ -10,6 +10,10 @@
 class RobotModel {
   public:
     explicit RobotModel(const std::filesystem::path& urdf_path);
+    ~RobotModel();
+
+    RobotModel(const RobotModel&) = delete;
+    RobotModel& operator=(const RobotModel&) = delete;
 
     int joint_index(const std::string& name) const;
     void set_joint_position(int index, float value) { q_.at(index) = value; }
@@ -41,4 +45,5 @@ class RobotModel {
     std::vector<VisualInstance> visuals_;
     Matrix root_tf_;
     float opacity_ = 1.0f;
+    Shader shader_{};
 };
