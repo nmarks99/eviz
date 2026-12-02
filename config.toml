@@ -1,30 +1,42 @@
+[viewer]
+background_color = "#191919"
+grid = true
+
 [system.ur5e]
 urdf = "resources/ur5e/ur5e.urdf"
 xyz = [0.0, 0.0, 0.0]
 rpy = [0.0, 0.0, 3.14159265]
 
 [system.ur5e.joints]
-shoulder_pan_joint  = { pv = "ur:Receive:Joint1", units = "deg" }
-shoulder_lift_joint = { pv = "ur:Receive:Joint2", units = "deg" }
-elbow_joint         = { pv = "ur:Receive:Joint3", units = "deg" }
-wrist_1_joint       = { pv = "ur:Receive:Joint4", units = "deg" }
-wrist_2_joint       = { pv = "ur:Receive:Joint5", units = "deg" }
-wrist_3_joint       = { pv = "ur:Receive:Joint6", units = "deg" }
+pv = "ur:Receive:Joints"
+units = "deg"
+names = [
+    "shoulder_pan_joint",
+    "shoulder_lift_joint",
+    "elbow_joint",
+    "wrist_1_joint",
+    "wrist_2_joint",
+    "wrist_3_joint"
+]
 
 [system.ur5e_preview]
 urdf = "resources/ur5e/ur5e.urdf"
 xyz = [0.0, 0.0, 0.0]
 rpy = [0.0, 0.0, 3.14159265]
 opacity = 0.5
-visible_pv = "ur:ShowPathPreviewModel"
+visible_pv = "ur:mple:PlanPreviewActive"
 
 [system.ur5e_preview.joints]
-shoulder_pan_joint  = { pv = "ur:PreviewJoint1", units = "deg" }
-shoulder_lift_joint = { pv = "ur:PreviewJoint2", units = "deg" }
-elbow_joint         = { pv = "ur:PreviewJoint3", units = "deg" }
-wrist_1_joint       = { pv = "ur:PreviewJoint4", units = "deg" }
-wrist_2_joint       = { pv = "ur:PreviewJoint5", units = "deg" }
-wrist_3_joint       = { pv = "ur:PreviewJoint6", units = "deg" }
+pv = "ur:mple:PlanPreviewState"
+units = "rad"
+names = [
+    "shoulder_pan_joint",
+    "shoulder_lift_joint",
+    "elbow_joint",
+    "wrist_1_joint",
+    "wrist_2_joint",
+    "wrist_3_joint"
+]
 
 [[markers]]
 pv = "ur:mple:Markers"

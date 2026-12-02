@@ -57,7 +57,8 @@ Color read_color(const pvxs::Value& m) {
 
 MarkerDisplay::MarkerDisplay(const std::string& pv, pace::Context& ctx, Matrix root_tf)
     : pv_(pv), root_tf_(root_tf) {
-    ctx.connect(pv).bind(value_);
+    channel_ = &ctx.connect(pv);
+    channel_->bind(value_);
 }
 
 MarkerDisplay::Marker MarkerDisplay::parse_marker(const pvxs::Value& m, Matrix root_tf) {
@@ -138,6 +139,9 @@ void MarkerDisplay::update() {
 }
 
 void MarkerDisplay::draw() const {
+    if (!channel_->connected()) {
+        return;
+    }
     const Vector3 origin{0.0f, 0.0f, 0.0f};
     for (const Marker& m : markers_) {
         const Color wire = ColorBrightness(m.color, -0.5f);

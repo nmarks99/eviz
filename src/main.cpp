@@ -28,9 +28,11 @@ int main(int argc, char* argv[]) {
     // Set up 3D camera
     RLCamera3D cam;
 
+    SceneConfig config;
     std::unique_ptr<Scene> scene;
     try {
-        scene = std::make_unique<Scene>(load_scene_config(scene_path), ctx);
+        config = load_scene_config(scene_path);
+        scene = std::make_unique<Scene>(config, ctx);
     } catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
         return 1;
@@ -40,17 +42,24 @@ int main(int argc, char* argv[]) {
         // UPDATE ///////////////////////////////////////////////
         cam.update();
         if (ctx.sync()) {
-            scene->update();
+            try {
+                scene->update();
+            } catch (const std::exception& e) {
+                std::cerr << e.what() << std::endl;
+                return 1;
+            }
         }
         // UPDATE ///////////////////////////////////////////////
 
         // DRAW /////////////////////////////////////////////////
         BeginDrawing();
-        ClearBackground(Color{42, 42, 42});
+        ClearBackground(config.viewer.background_color);
 
         // 3D ---------------------------------------------------
         BeginMode3D(cam.camera);
-        DrawGrid(10, 0.2f);
+        if (config.viewer.grid) {
+            DrawGrid(10, 0.2f);
+        }
         scene->draw();
         EndMode3D();
         // 3D ---------------------------------------------------

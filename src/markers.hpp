@@ -6,6 +6,7 @@
 
 namespace pace {
 class Context;
+class ChannelBase;
 }
 
 class MarkerDisplay {
@@ -29,6 +30,7 @@ class MarkerDisplay {
 
     std::string pv_;
     Matrix root_tf_;
+    pace::ChannelBase* channel_ = nullptr;
     pvxs::Value value_;
     pvxs::Value last_;
     std::vector<Marker> markers_;

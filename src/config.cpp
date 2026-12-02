@@ -1,4 +1,6 @@
 #include "config.hpp"
+#include <algorithm>
+#include <cctype>
 #include <initializer_list>
 #include <sstream>
 #include <stdexcept>
@@ -47,6 +49,34 @@ Vector3 parse_vec3(const toml::table& tbl, std::string_view key, const std::stri
     return v;
 }
 
+void parse_scaling(const toml::table& tbl, const std::string& context, std::string& units, double& scale,
+                   double& offset) {
+    if (tbl.contains("units") && tbl.contains("scale")) {
+        fail(context, "'units' and 'scale' are mutually exclusive");
+    }
+    if (tbl.contains("units")) {
+        auto u = tbl["units"].value<std::string>();
+        if (!u) {
+            fail(context, "'units' must be a string");
+        }
+        units = *u;
+    }
+    if (tbl.contains("scale")) {
+        auto s = tbl["scale"].value<double>();
+        if (!s) {
+            fail(context, "'scale' must be a number");
+        }
+        scale = *s;
+    }
+    if (tbl.contains("offset")) {
+        auto o = tbl["offset"].value<double>();
+        if (!o) {
+            fail(context, "'offset' must be a number");
+        }
+        offset = *o;
+    }
+}
+
 JointBinding parse_joint_binding(const std::string& joint, const toml::node& node,
                                  const std::string& context) {
     const toml::table* tbl = node.as_table();
@@ -64,30 +94,36 @@ JointBinding parse_joint_binding(const std::string& joint, const toml::node& nod
     }
     b.pv = *pv;
 
-    if (tbl->contains("units") && tbl->contains("scale")) {
-        fail(context, "'units' and 'scale' are mutually exclusive");
+    parse_scaling(*tbl, context, b.units, b.scale, b.offset);
+    return b;
+}
+
+JointArrayBinding parse_joint_array(const toml::table& tbl, const std::string& context) {
+    check_keys(tbl, {"pv", "names", "units", "scale", "offset"}, context);
+
+    JointArrayBinding b;
+    auto pv = tbl["pv"].value<std::string>();
+    if (!pv || pv->empty()) {
+        fail(context, "missing 'pv'");
     }
-    if (tbl->contains("units")) {
-        auto units = (*tbl)["units"].value<std::string>();
-        if (!units) {
-            fail(context, "'units' must be a string");
+    b.pv = *pv;
+
+    const toml::array* names = tbl["names"].as_array();
+    if (names == nullptr || names->empty()) {
+        fail(context, "'names' must be a non-empty array of joint names");
+    }
+    for (auto&& n : *names) {
+        auto name = n.value<std::string>();
+        if (!name || name->empty()) {
+            fail(context, "'names' must be an array of non-empty strings");
         }
-        b.units = *units;
-    }
-    if (tbl->contains("scale")) {
-        auto scale = (*tbl)["scale"].value<double>();
-        if (!scale) {
-            fail(context, "'scale' must be a number");
+        if (std::find(b.names.begin(), b.names.end(), *name) != b.names.end()) {
+            fail(context, "duplicate joint name '" + *name + "' in 'names'");
         }
-        b.scale = *scale;
+        b.names.push_back(*name);
     }
-    if (tbl->contains("offset")) {
-        auto offset = (*tbl)["offset"].value<double>();
-        if (!offset) {
-            fail(context, "'offset' must be a number");
-        }
-        b.offset = *offset;
-    }
+
+    parse_scaling(tbl, context, b.units, b.scale, b.offset);
     return b;
 }
 
@@ -125,9 +161,18 @@ SystemConfig parse_system(const std::string& name, const toml::table& tbl,
         if (joints == nullptr) {
             fail(context, "'joints' must be a table");
         }
-        for (auto&& [key, node] : *joints) {
-            const std::string name(key.str());
-            system.joints.push_back(parse_joint_binding(name, node, context + ".joints." + name));
+        const toml::node* pv_node = joints->get("pv");
+        if (pv_node != nullptr && pv_node->is_string()) {
+            system.joint_array = parse_joint_array(*joints, context + ".joints");
+        } else {
+            for (auto&& [key, node] : *joints) {
+                if (!node.is_table()) {
+                    fail(context + ".joints",
+                         "expected either 'pv' + 'names' (array PV) or '<joint> = { pv = ... }' entries");
+                }
+                const std::string name(key.str());
+                system.joints.push_back(parse_joint_binding(name, node, context + ".joints." + name));
+            }
         }
     }
     return system;
@@ -140,6 +185,31 @@ MarkerConfig parse_markers(const toml::table& tbl, const std::string& context) {
         fail(context, "missing 'pv'");
     }
     return MarkerConfig{*pv};
+}
+
+ViewerConfig parse_viewer(const toml::table& tbl, const std::string& context) {
+    check_keys(tbl, {"background_color", "grid"}, context);
+
+    ViewerConfig viewer;
+    if (tbl.contains("background_color")) {
+        auto hex = tbl["background_color"].value<std::string>();
+        if (!hex || hex->size() != 7 || (*hex)[0] != '#' ||
+            !std::all_of(hex->begin() + 1, hex->end(), [](unsigned char c) { return std::isxdigit(c); })) {
+            fail(context, "'background_color' must be a hex string '#RRGGBB'");
+        }
+        auto byte = [&](size_t pos) {
+            return static_cast<unsigned char>(std::stoul(hex->substr(pos, 2), nullptr, 16));
+        };
+        viewer.background_color = Color{byte(1), byte(3), byte(5), 255};
+    }
+    if (tbl.contains("grid")) {
+        auto grid = tbl["grid"].value<bool>();
+        if (!grid) {
+            fail(context, "'grid' must be true or false");
+        }
+        viewer.grid = *grid;
+    }
+    return viewer;
 }
 
 const toml::array* get_table_array(const toml::table& root, std::string_view key, const std::string& context) {
@@ -166,9 +236,16 @@ SceneConfig load_scene_config(const std::filesystem::path& path) {
         throw std::runtime_error(ss.str());
     }
 
-    check_keys(root, {"system", "markers"}, path.string());
+    check_keys(root, {"viewer", "system", "markers"}, path.string());
 
     SceneConfig scene;
+    if (const toml::node* viewer_node = root.get("viewer")) {
+        const toml::table* viewer = viewer_node->as_table();
+        if (viewer == nullptr) {
+            fail(path.string(), "'viewer' must be a table ([viewer])");
+        }
+        scene.viewer = parse_viewer(*viewer, path.string() + ": viewer");
+    }
     const std::filesystem::path base_dir = path.parent_path();
     if (const toml::node* systems_node = root.get("system")) {
         const toml::table* systems = systems_node->as_table();

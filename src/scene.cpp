@@ -28,6 +28,11 @@ double units_to_scale(const std::string& units, urdf::JointType type, const std:
 } // namespace
 
 bool Scene::SceneSystem::is_visible() const {
+    for (const pace::ChannelBase* channel : joint_channels) {
+        if (!channel->connected()) {
+            return false;
+        }
+    }
     if (visible_channel == nullptr) {
         return true;
     }
@@ -37,6 +42,7 @@ bool Scene::SceneSystem::is_visible() const {
 Scene::Scene(const SceneConfig& config, pace::Context& ctx) {
     for (const SystemConfig& sc : config.systems) {
         SceneSystem system;
+        system.name = sc.name;
         system.model = std::make_unique<RobotModel>(sc.urdf);
         system.model->set_root_transform(
             MatrixMultiply(urdf::pose_to_matrix(sc.placement), WORLD_TF));
@@ -56,8 +62,28 @@ Scene::Scene(const SceneConfig& config, pace::Context& ctx) {
                 scale = units_to_scale(b.units, system.model->description().joints[joint].type, b.joint);
             }
             auto input = std::make_unique<JointInput>(JointInput{joint, scale, b.offset});
-            ctx.connect(b.pv).bind(input->raw);
+            pace::ChannelBase& channel = ctx.connect(b.pv);
+            channel.bind(input->raw);
+            system.joint_channels.push_back(&channel);
             system.inputs.push_back(std::move(input));
+        }
+        if (sc.joint_array) {
+            const JointArrayBinding& ab = *sc.joint_array;
+            auto input = std::make_unique<JointArrayInput>();
+            input->pv = ab.pv;
+            input->offset = ab.offset;
+            for (const std::string& name : ab.names) {
+                const int joint = system.model->joint_index(name);
+                input->joints.push_back(joint);
+                input->scales.push_back(
+                    ab.units.empty()
+                        ? ab.scale
+                        : units_to_scale(ab.units, system.model->description().joints[joint].type, name));
+            }
+            input->channel = &ctx.connect(ab.pv);
+            input->channel->bind(input->raw);
+            system.joint_channels.push_back(input->channel);
+            system.array_input = std::move(input);
         }
         system.model->update();
         systems_.push_back(std::move(system));
@@ -68,8 +94,33 @@ Scene::Scene(const SceneConfig& config, pace::Context& ctx) {
     }
 }
 
+void Scene::update_array_input(SceneSystem& system) {
+    JointArrayInput& in = *system.array_input;
+    const std::string context = "system." + system.name + ": PV '" + in.pv + "'";
+    if (!in.channel->connected()) {
+        return;
+    }
+    if (in.channel->peek<double>()) {
+        throw std::runtime_error(context + " is a scalar but 'joints.pv' requires an array PV");
+    }
+    if (in.raw.empty()) {
+        return;
+    }
+    if (in.raw.size() != in.joints.size()) {
+        throw std::runtime_error(context + " has " + std::to_string(in.raw.size()) + " elements but " +
+                                 std::to_string(in.joints.size()) + " joint names are configured");
+    }
+    for (size_t i = 0; i < in.joints.size(); i++) {
+        system.model->set_joint_position(in.joints[i],
+                                         static_cast<float>(in.raw[i] * in.scales[i] + in.offset));
+    }
+}
+
 void Scene::update() {
     for (SceneSystem& system : systems_) {
+        if (system.array_input) {
+            update_array_input(system);
+        }
         for (const auto& in : system.inputs) {
             system.model->set_joint_position(in->joint, static_cast<float>(in->raw * in->scale + in->offset));
         }
