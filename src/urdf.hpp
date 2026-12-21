@@ -1,6 +1,7 @@
 #pragma once
 #include "raylib.h"
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -24,6 +25,12 @@ struct Link {
 
 enum class JointType { Fixed, Revolute, Continuous, Prismatic };
 
+struct Mimic {
+    std::string joint;
+    float multiplier = 1.0f;
+    float offset = 0.0f;
+};
+
 struct Joint {
     std::string name;
     JointType type = JointType::Fixed;
@@ -33,6 +40,7 @@ struct Joint {
     Vector3 axis{1.0f, 0.0f, 0.0f};
     float lower = 0.0f;
     float upper = 0.0f;
+    std::optional<Mimic> mimic;
 };
 
 struct Robot {

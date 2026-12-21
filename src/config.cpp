@@ -129,7 +129,8 @@ JointArrayBinding parse_joint_array(const toml::table& tbl, const std::string& c
 
 SystemConfig parse_system(const std::string& name, const toml::table& tbl,
                           const std::filesystem::path& base_dir, const std::string& context) {
-    check_keys(tbl, {"urdf", "xyz", "rpy", "opacity", "visible_pv", "joints"}, context);
+    check_keys(tbl, {"urdf", "parent", "xyz", "rpy", "opacity", "visible_pv", "show_when_disconnected", "joints"},
+               context);
 
     SystemConfig system;
     system.name = name;
@@ -139,6 +140,17 @@ SystemConfig parse_system(const std::string& name, const toml::table& tbl,
     }
     std::filesystem::path urdf_path(*urdf);
     system.urdf = urdf_path.is_absolute() ? urdf_path : base_dir / urdf_path;
+    if (tbl.contains("parent")) {
+        auto parent = tbl["parent"].value<std::string>();
+        if (!parent || parent->empty()) {
+            fail(context, "'parent' must be a '<system>.<link>' string");
+        }
+        const size_t dot = parent->find('.');
+        if (dot == std::string::npos || dot == 0 || dot + 1 >= parent->size()) {
+            fail(context, "'parent' must be formatted as '<system>.<link>'");
+        }
+        system.parent = ParentFrame{parent->substr(0, dot), parent->substr(dot + 1)};
+    }
     system.placement.xyz = parse_vec3(tbl, "xyz", context);
     system.placement.rpy = parse_vec3(tbl, "rpy", context);
     if (tbl.contains("opacity")) {
@@ -154,6 +166,13 @@ SystemConfig parse_system(const std::string& name, const toml::table& tbl,
             fail(context, "'visible_pv' must be a PV name string");
         }
         system.visible_pv = *visible;
+    }
+    if (tbl.contains("show_when_disconnected")) {
+        auto show = tbl["show_when_disconnected"].value<bool>();
+        if (!show) {
+            fail(context, "'show_when_disconnected' must be true or false");
+        }
+        system.show_when_disconnected = *show;
     }
 
     if (const toml::node* joints_node = tbl.get("joints")) {

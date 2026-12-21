@@ -21,12 +21,19 @@ struct JointArrayBinding {
     double offset = 0.0;
 };
 
+struct ParentFrame {
+    std::string system;
+    std::string link;
+};
+
 struct SystemConfig {
     std::string name;
     std::filesystem::path urdf;
+    std::optional<ParentFrame> parent;
     urdf::Pose placement;
     double opacity = 1.0;
     std::string visible_pv;
+    bool show_when_disconnected = false;
     std::vector<JointBinding> joints;
     std::optional<JointArrayBinding> joint_array;
 };

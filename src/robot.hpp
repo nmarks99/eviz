@@ -16,6 +16,8 @@ class RobotModel {
     RobotModel& operator=(const RobotModel&) = delete;
 
     int joint_index(const std::string& name) const;
+    int link_index(const std::string& name) const;
+    Matrix link_transform(int index) const { return link_tf_.at(index); }
     void set_joint_position(int index, float value) { q_.at(index) = value; }
     float joint_position(int index) const { return q_.at(index); }
 
@@ -39,6 +41,7 @@ class RobotModel {
     std::vector<int> joint_order_;
     std::vector<int> joint_child_;
     std::vector<int> joint_parent_;
+    std::vector<int> joint_mimic_;
     std::vector<Matrix> joint_origin_tf_;
     std::vector<float> q_;
     std::vector<Matrix> link_tf_;

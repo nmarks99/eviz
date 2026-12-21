@@ -103,6 +103,13 @@ Joint parse_joint(const XMLElement* elem) {
         joint.lower = limit->FloatAttribute("lower", 0.0f);
         joint.upper = limit->FloatAttribute("upper", 0.0f);
     }
+    if (const XMLElement* mimic = elem->FirstChildElement("mimic")) {
+        Mimic m;
+        m.joint = required_attr(mimic, "joint");
+        m.multiplier = mimic->FloatAttribute("multiplier", 1.0f);
+        m.offset = mimic->FloatAttribute("offset", 0.0f);
+        joint.mimic = m;
+    }
     return joint;
 }
 

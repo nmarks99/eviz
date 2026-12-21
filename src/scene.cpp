@@ -1,7 +1,9 @@
 #include "scene.hpp"
 #include "raymath.h"
+#include <functional>
 #include <pace/pace.hpp>
 #include <stdexcept>
+#include <unordered_map>
 
 namespace {
 
@@ -28,9 +30,11 @@ double units_to_scale(const std::string& units, urdf::JointType type, const std:
 } // namespace
 
 bool Scene::SceneSystem::is_visible() const {
-    for (const pace::ChannelBase* channel : joint_channels) {
-        if (!channel->connected()) {
-            return false;
+    if (!show_when_disconnected) {
+        for (const pace::ChannelBase* channel : joint_channels) {
+            if (!channel->connected()) {
+                return false;
+            }
         }
     }
     if (visible_channel == nullptr) {
@@ -39,14 +43,78 @@ bool Scene::SceneSystem::is_visible() const {
     return visible_channel->connected() && *visible != 0.0;
 }
 
+bool Scene::is_system_visible(size_t index) const {
+    for (int i = static_cast<int>(index); i >= 0; i = systems_[i].parent_system) {
+        if (!systems_[i].is_visible()) {
+            return false;
+        }
+    }
+    return true;
+}
+
 Scene::Scene(const SceneConfig& config, pace::Context& ctx) {
-    for (const SystemConfig& sc : config.systems) {
+    const size_t n = config.systems.size();
+    std::unordered_map<std::string, int> name_to_index;
+    for (size_t i = 0; i < n; i++) {
+        name_to_index[config.systems[i].name] = static_cast<int>(i);
+    }
+
+    std::vector<int> parent_orig(n, -1);
+    for (size_t i = 0; i < n; i++) {
+        const SystemConfig& sc = config.systems[i];
+        if (!sc.parent) {
+            continue;
+        }
+        auto it = name_to_index.find(sc.parent->system);
+        if (it == name_to_index.end()) {
+            throw std::runtime_error("system." + sc.name + ": unknown parent system '" + sc.parent->system +
+                                     "'");
+        }
+        parent_orig[i] = it->second;
+    }
+
+    std::vector<int> state(n, 0);
+    std::vector<size_t> order;
+    order.reserve(n);
+    std::vector<int> orig_to_sorted(n, -1);
+    std::function<void(size_t)> visit = [&](size_t i) {
+        if (state[i] == 2) {
+            return;
+        }
+        if (state[i] == 1) {
+            throw std::runtime_error("Circular parent reference involving system '" + config.systems[i].name +
+                                     "'");
+        }
+        state[i] = 1;
+        if (parent_orig[i] >= 0) {
+            visit(static_cast<size_t>(parent_orig[i]));
+        }
+        state[i] = 2;
+        orig_to_sorted[i] = static_cast<int>(order.size());
+        order.push_back(i);
+    };
+    for (size_t i = 0; i < n; i++) {
+        visit(i);
+    }
+
+    systems_.reserve(n);
+    for (size_t orig : order) {
+        const SystemConfig& sc = config.systems[orig];
         SceneSystem system;
         system.name = sc.name;
         system.model = std::make_unique<RobotModel>(sc.urdf);
-        system.model->set_root_transform(
-            MatrixMultiply(urdf::pose_to_matrix(sc.placement), WORLD_TF));
+        system.placement = urdf::pose_to_matrix(sc.placement);
+        if (sc.parent) {
+            system.parent_system = orig_to_sorted[parent_orig[orig]];
+            system.parent_link = systems_[system.parent_system].model->link_index(sc.parent->link);
+            const Matrix parent_tf =
+                systems_[system.parent_system].model->link_transform(system.parent_link);
+            system.model->set_root_transform(MatrixMultiply(system.placement, parent_tf));
+        } else {
+            system.model->set_root_transform(MatrixMultiply(system.placement, WORLD_TF));
+        }
         system.model->set_opacity(static_cast<float>(sc.opacity));
+        system.show_when_disconnected = sc.show_when_disconnected;
         if (sc.visible_pv.empty()) {
             *system.visible = 1.0;
         } else {
@@ -124,6 +192,11 @@ void Scene::update() {
         for (const auto& in : system.inputs) {
             system.model->set_joint_position(in->joint, static_cast<float>(in->raw * in->scale + in->offset));
         }
+        if (system.parent_system >= 0) {
+            const Matrix parent_tf =
+                systems_[system.parent_system].model->link_transform(system.parent_link);
+            system.model->set_root_transform(MatrixMultiply(system.placement, parent_tf));
+        }
         system.model->update();
     }
     for (auto& m : markers_) {
@@ -132,9 +205,9 @@ void Scene::update() {
 }
 
 void Scene::draw() {
-    for (SceneSystem& system : systems_) {
-        if (system.is_visible()) {
-            system.model->draw();
+    for (size_t i = 0; i < systems_.size(); i++) {
+        if (is_system_visible(i)) {
+            systems_[i].model->draw();
         }
     }
     for (const auto& m : markers_) {
@@ -143,9 +216,9 @@ void Scene::draw() {
 }
 
 void Scene::draw_axes() {
-    for (SceneSystem& system : systems_) {
-        if (system.is_visible()) {
-            system.model->draw_axes();
+    for (size_t i = 0; i < systems_.size(); i++) {
+        if (is_system_visible(i)) {
+            systems_[i].model->draw_axes();
         }
     }
 }

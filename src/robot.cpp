@@ -117,6 +117,26 @@ RobotModel::RobotModel(const std::filesystem::path& urdf_path)
         }
     }
 
+    joint_mimic_.assign(njoints, -1);
+    for (int j = 0; j < njoints; j++) {
+        if (!robot_.joints[j].mimic) {
+            continue;
+        }
+        const std::string& target = robot_.joints[j].mimic->joint;
+        int idx = -1;
+        for (int k = 0; k < njoints; k++) {
+            if (robot_.joints[k].name == target) {
+                idx = k;
+                break;
+            }
+        }
+        if (idx == -1) {
+            throw std::runtime_error("URDF: joint '" + robot_.joints[j].name + "' mimics unknown joint '" +
+                                     target + "'");
+        }
+        joint_mimic_[j] = idx;
+    }
+
     q_.assign(njoints, 0.0f);
     link_tf_.assign(robot_.links.size(), MatrixIdentity());
     update();
@@ -140,11 +160,21 @@ int RobotModel::joint_index(const std::string& name) const {
     throw std::runtime_error("No joint named '" + name + "' in robot '" + robot_.name + "'");
 }
 
+int RobotModel::link_index(const std::string& name) const {
+    for (int i = 0; i < static_cast<int>(robot_.links.size()); i++) {
+        if (robot_.links[i].name == name) {
+            return i;
+        }
+    }
+    throw std::runtime_error("No link named '" + name + "' in robot '" + robot_.name + "'");
+}
+
 void RobotModel::update() {
     link_tf_[root_link_] = root_tf_;
     for (int j : joint_order_) {
         const urdf::Joint& joint = robot_.joints[j];
-        const float value = q_[j];
+        const float value =
+            joint_mimic_[j] >= 0 ? q_[joint_mimic_[j]] * joint.mimic->multiplier + joint.mimic->offset : q_[j];
 
         Matrix motion = MatrixIdentity();
         switch (joint.type) {

@@ -38,5 +38,17 @@ names = [
     "wrist_3_joint"
 ]
 
+[system.gripper]
+urdf = "resources/robotiq_hande/robotiq_hande.urdf"
+parent = "ur5e.tool0"
+xyz = [0.0, 0.0, 0.0]
+rpy = [0.0, 0.0, 0.0]
+show_when_disconnected = true
+
+# Optional:
+# [system.gripper.joints]
+# # only left is needed. Right finger joint set to <mimic> left
+# robotiq_hande_left_finger_joint = { pv = "fingerleft", units="mm"}
+
 [[markers]]
 pv = "ur:mple:Markers"
