@@ -3,7 +3,7 @@ background_color = "#191919"
 grid = true
 
 [system.ur5e]
-urdf = "resources/ur5e/ur5e.urdf"
+urdf = "resources/Universal-Robots/ur5e/ur5e.urdf"
 xyz = [0.0, 0.0, 0.0]
 rpy = [0.0, 0.0, 3.14159265]
 
@@ -20,7 +20,7 @@ names = [
 ]
 
 [system.ur5e_preview]
-urdf = "resources/ur5e/ur5e.urdf"
+urdf = "resources/Universal-Robots/ur5e/ur5e.urdf"
 xyz = [0.0, 0.0, 0.0]
 rpy = [0.0, 0.0, 3.14159265]
 opacity = 0.5
@@ -39,7 +39,7 @@ names = [
 ]
 
 [system.gripper]
-urdf = "resources/robotiq_hande/robotiq_hande.urdf"
+urdf = "resources/Robotiq/hande/robotiq_hande.urdf"
 parent = "ur5e.tool0"
 xyz = [0.0, 0.0, 0.0]
 rpy = [0.0, 0.0, 0.0]

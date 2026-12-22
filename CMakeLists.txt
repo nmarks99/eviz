@@ -132,10 +132,6 @@ find_library(PVXS_LIBRARY pvxs
 set(PVXS_INCLUDES "${PVXS}/include")
 # ------------------------------------------------------------------------------
 
-# Define a preprocessor macro for the resources directory
-# add_compile_definitions(EVIZ_RESOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/resources")
-add_compile_definitions(EVIZ_RESOURCE_DIR="${CMAKE_INSTALL_PREFIX}/share/eviz/resources")
-
 #####################################################
 add_executable(eviz
     src/main.cpp

@@ -1,4 +1,8 @@
 <?xml version="1.0"?>
+<!--
+  Modified from robotiq_hande_description (Copyright 2023 Maciej Aleksandrowicz, Apache-2.0):
+  flattened URDF and updated visual mesh filenames to .glb format.
+-->
 <robot name="robotiq_hande_gripper">
   <link name="tool0"/>
 

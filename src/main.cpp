@@ -2,23 +2,18 @@
 #include "raylib.h"
 #include "rl_utils.hpp"
 #include "scene.hpp"
-#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <memory>
 
 #include <pace/pace.hpp>
 
-inline std::filesystem::path get_resource_dir() {
-    if (const char* env = std::getenv("EVIZ_RESOURCE_DIR")) {
-        return std::filesystem::path(env);
-    }
-    return EVIZ_RESOURCE_DIR;
-}
-
 int main(int argc, char* argv[]) {
-    const std::filesystem::path scene_path =
-        argc > 1 ? std::filesystem::path(argv[1]) : get_resource_dir() / "ur5e" / "ur5e.toml";
+    if (argc < 2) {
+        std::cerr << "Usage: " << argv[0] << " <config.toml>" << std::endl;
+        return 1;
+    }
+    const std::filesystem::path scene_path(argv[1]);
 
     pace::Context ctx("pva");
 
