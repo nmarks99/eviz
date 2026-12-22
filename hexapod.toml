@@ -1,0 +1,16 @@
+[viewer]
+background_color = "#191919"
+grid = true
+
+[system.hexapod]
+urdf = "resources/hexapod/aerotech_hex300_230hl_e1/urdf/hex300_6dof.urdf"
+xyz = [0.0, 0.0, 0.0]
+rpy = [0.0, 0.0, 0.0]
+
+[system.hexapod.joints]
+tx = { pv = "Hex:X", units = "mm" }
+ty = { pv = "Hex:Y", units = "mm" }
+tz = { pv = "Hex:Z", units = "mm" }
+rx = { pv = "Hex:A", units = "deg" }
+ry = { pv = "Hex:B", units = "deg" }
+rz = { pv = "Hex:C", units = "deg" }

@@ -1,0 +1,6 @@
+record(ao, "Hex:X") {}
+record(ao, "Hex:Y") {}
+record(ao, "Hex:Z") {}
+record(ao, "Hex:A") {}
+record(ao, "Hex:B") {}
+record(ao, "Hex:C") {}
